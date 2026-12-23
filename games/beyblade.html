@@ -383,7 +383,7 @@ function emit(x,y,z,n,spd,r,g,b,life,up){for(let k=0;k<n;k++){const i=pc++%NP;co
 function updParticles(dt){for(let i=0;i<NP;i++){if(pl[i]<=0){pPos[i*3+1]=-100;continue;}pl[i]-=dt;pv[i*3+1]-=14*dt;pPos[i*3]+=pv[i*3]*dt;pPos[i*3+1]+=pv[i*3+1]*dt;pPos[i*3+2]+=pv[i*3+2]*dt;const f=Math.max(0,pl[i]/pm[i]);pCol[i*3]*=1-dt*0.4;pCol[i*3+1]*=1-dt*0.9;pCol[i*3+2]*=1-dt*1.4;if(pl[i]<0.2){const k=pl[i]/0.2;pCol[i*3]*=k;pCol[i*3+1]*=k;pCol[i*3+2]*=k;}}pGeo.attributes.position.needsUpdate=true;pGeo.attributes.color.needsUpdate=true;}
 // ================= game state =================
 let mode='menu',two=false,diffIdx=1,sim=null,beyView=[],blobs=[],coinMeshes=[],debris=[],P=[null,null],Lres=[null,null],timeScale=1,slowT=0,shakeA=0,tAll=0,camA=0,battleT=0,endT=-1,paused=false,lastResult=null,selId='striker',sel2Id=null,selFor=0,crState=null,preview=null,hintShown=false;
-function clearBattle(){beyView.forEach(v=>{scene.remove(v);disposeObj(v);});beyView=[];blobs.forEach(b=>scene.remove(b));blobs=[];coinMeshes.forEach(c=>scene.remove(c.m));coinMeshes=[];debris.forEach(d=>scene.remove(d.m));debris=[];sim=null;}
+function clearBattle(){for(let i=0;i<2;i++){const bx=$('s'+i);if(bx&&bx.parentElement)bx.parentElement.style.outline='none';}beyView.forEach(v=>{scene.remove(v);disposeObj(v);});beyView=[];blobs.forEach(b=>scene.remove(b));blobs=[];coinMeshes.forEach(c=>scene.remove(c.m));coinMeshes=[];debris.forEach(d=>scene.remove(d.m));debris=[];sim=null;}
 function setPreview(id){if(preview){scene.remove(preview);disposeObj(preview);preview=null;}if(!id)return;const d=defOf(id);if(!d)return;const st=SV.beys[id]||{lvl:1};preview=buildBey(d,st.lvl);preview.position.set(0,bowlH(0)+0.75,0);scene.add(preview);preview.userData.def=d;}
 let previewPop=0;
 function setPreviewDef(d,lvl){previewPop=1;if(preview){scene.remove(preview);disposeObj(preview);preview=null;}preview=buildBey(d,lvl||1);preview.position.set(0,bowlH(0)+0.75,0);scene.add(preview);}
@@ -468,7 +468,7 @@ function useBoost(i){
   emit(b.x,bowlH(Math.hypot(b.x,b.z))+0.6,b.z,24,5,1,0.8,0.3,0.5);noise(0.1,0.3,800,3500);tone(500,0.2,'sawtooth',0.05,3);vib(20);
 }
 ['bs0','bs1'].forEach((id,i)=>{const e=$(id);e.addEventListener('pointerdown',ev=>{ev.preventDefault();ensureAudio();useBoost(i);});});
-function showBanner(t,ms){const b=$('bn');b.textContent=t;b.classList.remove('show');void b.offsetWidth;b.classList.add('show');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('show'),ms||1200);}
+function showBanner(t,ms,html){const b=$('bn');if(html)b.innerHTML=t;else b.textContent=t;b.classList.remove('show');void b.offsetWidth;b.classList.add('show');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('show'),ms||1200);}
 function viewPos(i,dt){
   const b=sim.beys[i],v=beyView[i],ud=v.userData;const r=Math.hypot(b.x,b.z);let y=bowlH(r)+0.72;
   if(b.state==='out'||b.state==='burst'){b.ot=(b.ot||0)+dt;b.x+=b.vx*dt;b.z+=b.vz*dt;y=bowlH(Math.min(r,R))+0.7-0.5*26*b.ot*b.ot+(b.ot<0.15?b.ot*8:0);if(y<-1.4){y=-1.4;b.vx*=0.9;b.vz*=0.9;}}
@@ -516,7 +516,17 @@ function explode(b,v){
 function updDebris(dt){for(let i=debris.length-1;i>=0;i--){const d=debris[i];d.life-=dt;d.vy-=22*dt;const m=d.m;m.position.x+=d.vx*dt;m.position.y+=d.vy*dt;m.position.z+=d.vz*dt;m.rotation.x+=d.rx*dt;m.rotation.z+=d.rz*dt;const r=Math.hypot(m.position.x,m.position.z);const gy=r<R?bowlH(r)+0.1:-1.5;if(m.position.y<gy){m.position.y=gy;d.vy=Math.abs(d.vy)*0.35;d.vx*=0.7;d.vz*=0.7;}if(d.life<=0){scene.remove(m);m.geometry.dispose();m.material.dispose();debris.splice(i,1);}}}
 function onEnd(e){
   endT=0;stopWhirr();const names={spin:'スピンフィニッシュ！',out:'オーバーフィニッシュ！',burst:'バーストフィニッシュ！',time:'じかんぎれ！'};
-  showBanner(names[e.why]||'しょうぶあり！',2200);[523,659,784,1047].forEach((f,i)=>tone(f,0.25,'triangle',0.06,1,i*0.1));
+  const r=sim.result,w=r?r.winner:-1;
+  if(w>=0&&beyView[w]){
+    const nm=two?dirName[w]:(w===0?'あなた':'あいて');const fn=names[e.why]||'';
+    showBanner('<span style="color:#ffe48a">🏆 '+nm+' の かち！</span><br><span style="font-size:.55em">'+fn+'</span>',2600,true);
+    const wv=beyView[w],lv=beyView[1-w];
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1.5,0.1,10,56),new THREE.MeshBasicMaterial({color:0xffd23a,transparent:true,opacity:0.95}));ring.rotation.x=Math.PI/2;ring.position.y=0.1;wv.add(ring);wv.userData.winRing=ring;
+    const ring2=new THREE.Mesh(new THREE.TorusGeometry(2.2,0.05,8,56),new THREE.MeshBasicMaterial({color:0xfff2a0,transparent:true,opacity:0.6}));ring2.rotation.x=Math.PI/2;ring2.position.y=0.1;wv.add(ring2);wv.userData.winRing2=ring2;
+    lv.traverse(o=>{if(o.material&&!o.material.isShaderMaterial){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{m.transparent=true;m.opacity=Math.min(m.opacity===undefined?1:m.opacity,0.45);});}});
+    for(let i=0;i<2;i++){const bx=$('s'+i);if(bx&&bx.parentElement)bx.parentElement.style.outline=(i===w?'3px solid #ffd23a':'none');}
+  }else showBanner(names[e.why]||'しょうぶあり！',2200);
+  [523,659,784,1047].forEach((f,i)=>tone(f,0.25,'triangle',0.06,1,i*0.1));
 }
 function updCoins(dt){
   // sync meshes with sim coins
@@ -577,12 +587,13 @@ function selectScreen(){leaveBattle();
    '<button class="bt" data-a="go">'+(two&&selFor===0?'つぎへ →':'バトル スタート！')+'</button><button class="bt k s" data-a="menu">もどる</button></div>';
   setPreview(cur);
 }
+let delArm=null;
 function garageScreen(){leaveBattle();
   mode='garage';if(!SV.beys[selId])selId='striker';const d=defOf(selId),st=SV.beys[selId];
   const up=(k,l)=>{const lv=st[k];const cost=(lv+1)*40;return '<button class="bt b s" data-a="up" data-v="'+k+'" '+(lv>=10||SV.coins<cost?'disabled':'')+'>'+l+' +<br><span style="font-size:11px">'+(lv>=10?'MAX':cost+'🪙')+' ('+lv+'/10)</span></button>';};
   ui.innerHTML='<div class="pn"><h2>🔧 ガレージ</h2>'+carouselHtml(selId)+
    '<p style="margin:2px 0">コインで きょうか！ バトルで まけると しんかするよ</p><div class="row">'+up('a','こうげき')+up('d','ぼうぎょ')+up('s','スタミナ')+'</div>'+
-   (d.custom?'<button class="bt g s" data-a="edit">✏️ ぶひんを かえる</button>':'')+
+   (d.custom?'<div class="row"><button class="bt g s" data-a="edit">✏️ ぶひんを かえる</button><button class="bt k s" data-a="del" style="'+(delArm===selId?'background:#e0483a;color:#fff':'')+'">'+(delArm===selId?'⚠️ ほんとうに けす？<br><span style="font-size:11px">もういちど タップ（50🪙もどる）</span>':'🗑 けす')+'</button></div>':'')+
    '<button class="bt g s" data-a="new">➕ オリジナルベイを つくる（'+(SV.custom.length>=6?'いっぱい':'100🪙')+'）</button><button class="bt k s" data-a="menu">もどる</button></div>';
   setPreview(selId);updCoinBar();
 }
@@ -615,7 +626,7 @@ ui.addEventListener('click',e=>{
   const t=e.target.closest('[data-a]');if(!t||t.disabled)return;ensureAudio();const a=t.dataset.a,v=t.dataset.v;tone(660,0.06,'square',0.04);
   if(a==='vs1'){two=false;selFor=0;if(!SV.beys[selId])selId='striker';selectScreen();}
   else if(a==='vs2'){two=true;selFor=0;if(!SV.beys[selId])selId='striker';sel2Id=sel2Id&&SV.beys[sel2Id]?sel2Id:'guardian';selectScreen();}
-  else if(a==='prev'||a==='next'){const dir=a==='next'?1:-1;if(mode==='select'&&selFor===1)sel2Id=cycle(dir,sel2Id);else selId=cycle(dir,selId);(mode==='garage'?garageScreen:selectScreen)();}
+  else if(a==='prev'||a==='next'){delArm=null;const dir=a==='next'?1:-1;if(mode==='select'&&selFor===1)sel2Id=cycle(dir,sel2Id);else selId=cycle(dir,selId);(mode==='garage'?garageScreen:selectScreen)();}
   else if(a==='diff'){diffIdx=+v;selectScreen();}
   else if(a==='go'){if(two&&selFor===0){selFor=1;selectScreen();}else startBattle(selId,two?sel2Id:null);}
   else if(a==='garage'){garageScreen();}
@@ -626,6 +637,9 @@ ui.addEventListener('click',e=>{
   else if(a==='up'){const st=SV.beys[selId],cost=(st[v]+1)*40;if(st[v]<10&&SV.coins>=cost){SV.coins-=cost;st[v]++;save();tone(880,0.12,'triangle',0.06);tone(1320,0.15,'triangle',0.05,1,0.08);garageScreen();}}
   else if(a==='buy'){const b=BEYS.find(x=>x.id===v);if(b&&SV.coins>=b.price&&!SV.beys[v]){SV.coins-=b.price;SV.beys[v]={lvl:1,exp:0,a:0,d:0,s:0};selId=v;save();[523,659,784,1047].forEach((f,i)=>tone(f,0.2,'triangle',0.06,1,i*0.09));shopScreen();}}
   else if(a==='new'){if(SV.custom.length>=6)return;crState={id:null,name:'ジブンベイ'+(SV.custom.length+1),blade:'bal',ring:'mid',tip:'ball',color:COLORS[SV.custom.length%COLORS.length]};createScreen();}
+  else if(a==='del'){const c=SV.custom.find(x=>x.id===selId);if(!c)return;
+    if(delArm!==selId){delArm=selId;garageScreen();clearTimeout(window._dt);window._dt=setTimeout(()=>{if(delArm){delArm=null;if(mode==='garage')garageScreen();}},4000);}
+    else{SV.custom=SV.custom.filter(x=>x.id!==selId);delete SV.beys[selId];SV.coins+=50;delArm=null;selId='striker';save();showToast('ベイを けしたよ（+50🪙）');garageScreen();}}
   else if(a==='edit'){const c=SV.custom.find(x=>x.id===selId);if(c){crState=Object.assign({},c);createScreen();}}
   else if(a==='part'){const k=t.dataset.k,p=PARTS[k].find(x=>x.k===v);if(!hasPart(k,v)){if(SV.coins<p.p){showToast('コインが たりないよ（'+p.p+'🪙）');return;}SV.coins-=p.p;SV.parts[k].push(v);save();updCoinBar();[523,784,1047].forEach((f,i)=>tone(f,0.15,'triangle',0.06,1,i*0.07));}crState[k]=v;createScreen();}
   else if(a==='col'){crState.color=v;createScreen();}
@@ -643,6 +657,7 @@ let last=performance.now(),acc=0;
 function frame(now){
   requestAnimationFrame(frame);let dt=Math.min(0.05,(now-last)/1000);last=now;
   if(!paused)tAll+=dt;
+  if(beyView.length)for(const v of beyView){const q=v.userData.winRing;if(q){const k=1+0.12*Math.sin(tAll*7);q.scale.set(k,k,1);v.userData.winRing2.scale.set(2-k,2-k,1);}}
   if(railMesh){railFlash=Math.max(0,railFlash-dt*2.2);railMesh.material.emissiveIntensity=1.2+railFlash*5;}
   if(preview){preview.userData.spinA+=dt*14;preview.userData.spin.rotation.y=preview.userData.spinA;preview.userData.prec+=dt*3;preview.rotation.set(Math.sin(preview.userData.prec)*0.05,0,Math.cos(preview.userData.prec)*0.05);preview.position.y=bowlH(0)+0.75+Math.sin(tAll*2)*0.04;previewPop=Math.max(0,previewPop-dt*2.2);preview.scale.setScalar(1+0.35*previewPop*Math.sin(previewPop*3.1)*(previewPop>0.5?1:0.5));if(preview.userData.acc)preview.userData.acc.rotation.z+=dt*6;}
   pl1.position.set(Math.cos(tAll*0.4)*14,6,Math.sin(tAll*0.4)*14);pl2.position.set(-Math.cos(tAll*0.4)*14,6,-Math.sin(tAll*0.4)*14);
