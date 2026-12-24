@@ -442,7 +442,7 @@ function startBattle(id0,id1){
   if(two){const d1=defOf(id1),s1=SV.beys[id1];P[1]={def:d1,st:s1,spec:specOf(d1,s1)};}else P[1]=mkCpu();
   sim=BB.newSim();sim.cover=!!SV.cover;
   const b0=BB.makeBey(P[0].spec,0,0,7.8),b1=BB.makeBey(P[1].spec,1,0,-7.8);sim.beys=[b0,b1];
-  [0,1].forEach(i=>{const v=buildBey(P[i].def,P[i].st.lvl);scene.add(v);beyView.push(v);const bl=mkBlob();if(!(i===1&&!two)){const mk=new THREE.Mesh(new THREE.ConeGeometry(0.3,0.55,4),new THREE.MeshBasicMaterial({color:i?0xff3030:0x00c8ff,depthTest:false,side:THREE.DoubleSide}));mk.rotation.x=Math.PI;mk.rotation.y=Math.PI/4;mk.renderOrder=20;bl.userData.mk=mk;scene.add(mk);}scene.add(bl);blobs.push(bl);});
+  [0,1].forEach(i=>{const v=buildBey(P[i].def,P[i].st.lvl);scene.add(v);beyView.push(v);const bl=mkBlob();if(!(i===1&&!two)){const mk=new THREE.Mesh(new THREE.ConeGeometry(0.3,0.55,4),new THREE.MeshBasicMaterial({color:i?0x00c8ff:0xff3030,depthTest:false,side:THREE.DoubleSide}));mk.rotation.x=Math.PI;mk.rotation.y=Math.PI/4;mk.renderOrder=20;bl.userData.mk=mk;scene.add(mk);}scene.add(bl);blobs.push(bl);});
   syncViews(0,true);
   timeScale=1;slowT=0;endT=-1;battleT=0;lastResult=null;Lres=[null,null];
   $('ui').innerHTML='';mode='launch';$('hud').style.display='none';
