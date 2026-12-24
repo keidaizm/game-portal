@@ -144,6 +144,7 @@ function clutchStep(sim,b,dt,B){
 function step(sim,dt){
   const B=sim.beys;sim.t+=dt;
   for(const b of B){
+    if(sim.result&&sim.result.why==='spin'&&sim.result.winner===b.owner&&b.state==='run'){b.s=Math.max(b.s,b.smax*0.14);b.u=b.s/b.smax;}
     if(b.dash>0)b.dash=Math.max(0,b.dash-dt);if(b.clT>0)b.clT-=dt;
     if(b.state==='run'&&b.cl){clutchStep(sim,b,dt,B);continue;}
     if(b.state!=='run')continue;
@@ -492,7 +493,7 @@ function viewPos(i,dt){
   if(b.state==='ready')ud.spinA+=dt*2*(i?-1:1);else ud.spinA+=(b.state==='fallen'?Math.max(0,1-b.fall*0.9):1)*(b.state==='fallen'?b.u*0+8:u*50+2)*dt*(i?-1:1)*(b.state==='fallen'?1:1);
   ud.spin.rotation.y=ud.spinA;
   ud.prec+=dt*(2.5+(1-u)*7);
-  let tilt=live?(0.03+Math.pow(1-u,2.2)*0.5):Math.min(1.15,0.5+((b.fall||0))*1.6);if(b.state==='burst'||b.state==='out')tilt=0.5;
+  let tilt=live?(0.03+Math.pow(1-u,2.2)*0.5):Math.min(1.15,0.5+((b.fall||0))*1.6);if(b.state==='burst'||b.state==='out')tilt=0.5;if(live&&sim.result&&sim.result.why==='spin'&&sim.result.winner===i)tilt=Math.min(tilt,0.14);
   const ta=ud.prec;
   v.rotation.set(Math.sin(ta)*tilt,0,Math.cos(ta)*tilt);
   // slope lean
@@ -533,8 +534,9 @@ function onEnd(e){
   endT=0;stopWhirr();const names={spin:'スピンフィニッシュ！',out:'オーバーフィニッシュ！',burst:'バーストフィニッシュ！',time:'じかんぎれ！'};
   const r=sim.result,w=r?r.winner:-1;
   if(w>=0&&beyView[w]){
-    const nm=two?dirName[w]:(w===0?'あなた':'あいて');const fn=names[e.why]||'';
-    showBanner('<span style="color:#ffe48a">🏆 '+nm+' の かち！</span><br><span style="font-size:.55em">'+fn+'</span>',2600,true);
+    const nm=two?dirName[w]:(w===0?'あなた':'あいて');const fn=names[e.why]||'';const ln=P[1-w]&&P[1-w].def.name;
+    const why2=e.why==='spin'?ln+' が さきに とまった！':(e.why==='out'?ln+' が ばしょがい！':(e.why==='burst'?ln+' が バースト！':'スタミナが おおい ほうの かち'));
+    showBanner('<span style="color:#ffe48a">🏆 '+nm+' の かち！</span><br><span style="font-size:.55em">'+fn+'</span><br><span style="font-size:.42em;color:#cfe">'+why2+'</span>',2800,true);
     const wv=beyView[w],lv=beyView[1-w];
     const ring=new THREE.Mesh(new THREE.TorusGeometry(1.5,0.1,10,56),new THREE.MeshBasicMaterial({color:0xffd23a,transparent:true,opacity:0.95}));ring.rotation.x=Math.PI/2;ring.position.y=0.1;wv.add(ring);wv.userData.winRing=ring;
     const ring2=new THREE.Mesh(new THREE.TorusGeometry(2.2,0.05,8,56),new THREE.MeshBasicMaterial({color:0xfff2a0,transparent:true,opacity:0.6}));ring2.rotation.x=Math.PI/2;ring2.position.y=0.1;wv.add(ring2);wv.userData.winRing2=ring2;
@@ -555,6 +557,7 @@ function updHud(){
     const bs=$('bs'+i);bs.classList.toggle('rdy',b.boost>=1&&b.state==='run');bs.innerHTML=b.boost>=1?'ブースト<br>⚡OK!':'ブースト<br>'+Math.floor(b.boost*100)+'%';}
 }
 // ================= result =================
+function whyTxt(r,w){const l=P[1-w]?P[1-w].def.name:'あいて';return r.why==='spin'?'🌀 '+l+' が さきに まわらなくなったよ':(r.why==='out'?'💨 '+l+' が おさらの そとに でたよ':(r.why==='burst'?'💥 '+l+' が バーストしたよ':'⏱ じかんぎれ：スタミナが おおい ほうの かち'));}
 function showResult(){
   const r=sim.result;const w=r.winner;lastResult=r;mode='result';$('bn').classList.remove('show');$('hud').style.display='none';stopWhirr();
   let html='',gain=0,evo=[];
@@ -563,14 +566,14 @@ function showResult(){
   if(!two){
     const win=w===0,mul=DIFFS[diffIdx].mul;const col=sim.beys[0].coins;gain=Math.round((win?50:120)*mul)+col*5;
     SV.coins+=gain;if(win)SV.wins++;else SV.losses++;applyExp(0,win);save();
-    html='<h1>'+(win?'🏆 しょうり！':'😤 まけちゃった…')+'</h1><p>'+(names[r.why]||'')+'</p>'+
+    html='<h1>'+(win?'🏆 しょうり！':'😤 まけちゃった…')+'</h1><p>'+(names[r.why]||'')+'</p><p style="margin:0;font-size:13px;opacity:.9">'+whyTxt(r,w)+'</p>'+
      '<div class="stat"><i>コイン</i><span style="color:#ffe48a;font-size:20px">+'+gain+' 🪙</span></div>'+
      (col?'<p style="margin:0">（ステージで ひろった コイン '+col+'こ ふくむ）</p>':'')+
      (win?'':'<p style="color:#ffd23a;font-weight:800">まけたから コインを たくさん ゲット！<br>ベイが つよくなったよ！</p>')+
      (evo.length?'<p style="color:#ff9aff;font-size:15px;font-weight:900">'+evo.join('<br>')+'</p>':'');
   }else{
     const cw=40,cl=80;gain=cw+cl+sim.beys[0].coins*5+sim.beys[1].coins*5;SV.coins+=gain;applyExp(w,true);applyExp(1-w,false);save();
-    html='<h1>🏆 '+dirName[w]+' の かち！</h1><p>'+(names[r.why]||'')+'</p><div class="stat"><i>コイン</i><span style="color:#ffe48a;font-size:20px">+'+gain+' 🪙</span></div>'+(evo.length?'<p style="color:#ff9aff;font-size:15px;font-weight:900">'+evo.join('<br>')+'</p>':'');
+    html='<h1>🏆 '+dirName[w]+' の かち！</h1><p>'+(names[r.why]||'')+'</p><p style="margin:0;font-size:13px;opacity:.9">'+whyTxt(r,w)+'</p><div class="stat"><i>コイン</i><span style="color:#ffe48a;font-size:20px">+'+gain+' 🪙</span></div>'+(evo.length?'<p style="color:#ff9aff;font-size:15px;font-weight:900">'+evo.join('<br>')+'</p>':'');
   }
   html+='<button class="bt" data-a="again">もういちど</button><div class="row"><button class="bt b s" data-a="garage">ガレージ</button><button class="bt k s" data-a="menu">メニュー</button></div>';
   $('ui').innerHTML='<div class="pn">'+html+'</div>';$('cb').style.display='block';updCoinBar();
