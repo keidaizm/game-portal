@@ -400,7 +400,7 @@ function emit(x,y,z,n,spd,r,g,b,life,up){for(let k=0;k<n;k++){const i=pc++%NP;co
 function updParticles(dt){for(let i=0;i<NP;i++){if(pl[i]<=0){pPos[i*3+1]=-100;continue;}pl[i]-=dt;pv[i*3+1]-=14*dt;pPos[i*3]+=pv[i*3]*dt;pPos[i*3+1]+=pv[i*3+1]*dt;pPos[i*3+2]+=pv[i*3+2]*dt;const f=Math.max(0,pl[i]/pm[i]);pCol[i*3]*=1-dt*0.4;pCol[i*3+1]*=1-dt*0.9;pCol[i*3+2]*=1-dt*1.4;if(pl[i]<0.2){const k=pl[i]/0.2;pCol[i*3]*=k;pCol[i*3+1]*=k;pCol[i*3+2]*=k;}}pGeo.attributes.position.needsUpdate=true;pGeo.attributes.color.needsUpdate=true;}
 // ================= game state =================
 let mode='menu',two=false,diffIdx=1,sim=null,beyView=[],blobs=[],coinMeshes=[],debris=[],P=[null,null],Lres=[null,null],timeScale=1,slowT=0,shakeA=0,tAll=0,camA=0,battleT=0,endT=-1,paused=false,lastResult=null,selId='striker',sel2Id=null,selFor=0,crState=null,preview=null,hintShown=false;
-function clearBattle(){for(let i=0;i<2;i++){const bx=$('s'+i);if(bx&&bx.parentElement)bx.parentElement.style.outline='none';}beyView.forEach(v=>{scene.remove(v);disposeObj(v);});beyView=[];blobs.forEach(b=>scene.remove(b));blobs=[];coinMeshes.forEach(c=>scene.remove(c.m));coinMeshes=[];debris.forEach(d=>scene.remove(d.m));debris=[];sim=null;}
+function clearBattle(){for(let i=0;i<2;i++){const bx=$('s'+i);if(bx&&bx.parentElement)bx.parentElement.style.outline='none';}beyView.forEach(v=>{scene.remove(v);disposeObj(v);});beyView=[];blobs.forEach(b=>{scene.remove(b);if(b.userData.mk)scene.remove(b.userData.mk);});blobs=[];coinMeshes.forEach(c=>scene.remove(c.m));coinMeshes=[];debris.forEach(d=>scene.remove(d.m));debris=[];sim=null;}
 function setPreview(id){if(preview){scene.remove(preview);disposeObj(preview);preview=null;}if(!id)return;const d=defOf(id);if(!d)return;const st=SV.beys[id]||{lvl:1};preview=buildBey(d,st.lvl);preview.position.set(0,bowlH(0)+0.75,0);scene.add(preview);preview.userData.def=d;}
 let previewPop=0;
 function setPreviewDef(d,lvl){previewPop=1;if(preview){scene.remove(preview);disposeObj(preview);preview=null;}preview=buildBey(d,lvl||1);preview.position.set(0,bowlH(0)+0.75,0);scene.add(preview);}
@@ -442,7 +442,7 @@ function startBattle(id0,id1){
   if(two){const d1=defOf(id1),s1=SV.beys[id1];P[1]={def:d1,st:s1,spec:specOf(d1,s1)};}else P[1]=mkCpu();
   sim=BB.newSim();sim.cover=!!SV.cover;
   const b0=BB.makeBey(P[0].spec,0,0,7.8),b1=BB.makeBey(P[1].spec,1,0,-7.8);sim.beys=[b0,b1];
-  [0,1].forEach(i=>{const v=buildBey(P[i].def,P[i].st.lvl);scene.add(v);beyView.push(v);const bl=mkBlob();scene.add(bl);blobs.push(bl);});
+  [0,1].forEach(i=>{const v=buildBey(P[i].def,P[i].st.lvl);scene.add(v);beyView.push(v);const bl=mkBlob();if(!(i===1&&!two)){const mk=new THREE.Mesh(new THREE.ConeGeometry(0.5,0.9,4),new THREE.MeshBasicMaterial({color:i?0xff3030:0x00c8ff,depthTest:false,side:THREE.DoubleSide}));mk.rotation.x=Math.PI;mk.rotation.y=Math.PI/4;mk.renderOrder=20;bl.userData.mk=mk;scene.add(mk);}scene.add(bl);blobs.push(bl);});
   syncViews(0,true);
   timeScale=1;slowT=0;endT=-1;battleT=0;lastResult=null;Lres=[null,null];
   $('ui').innerHTML='';mode='launch';$('hud').style.display='none';
@@ -502,7 +502,7 @@ function viewPos(i,dt){
   ud.blur.material.opacity=live?0.34*Math.pow(u,0.8):0;
   if(ud.acc)ud.acc.rotation.z+=dt*6;
   b.hit=Math.max(0,b.hit-dt*5);
-  const bl=blobs[i];bl.position.set(b.x,bowlH(r)+0.04,b.z);bl.visible=b.state!=='out'&&b.state!=='burst';bl.scale.setScalar(1);
+  const bl=blobs[i];bl.position.set(b.x,bowlH(r)+0.04,b.z);bl.visible=b.state!=='out'&&b.state!=='burst';if(bl.userData.mk){const mk=bl.userData.mk;mk.visible=bl.visible;mk.position.set(b.x,bowlH(r)+2.9+Math.sin(tAll*5+i)*0.15,b.z);mk.rotation.y=tAll*2;}bl.scale.setScalar(1);
   // clutch rail sparks / dash trail
   if(b.cl){emit(b.x,bowlH(R)+0.45,b.z,3,5,0.6,0.9,1,0.35);if(Math.random()<0.6)emit(b.x,bowlH(R)+0.45,b.z,2,8,1,0.9,0.4,0.4);ud.blur.material.opacity=0.55;}
   else if(b.dash>0&&b.state==='run'){emit(b.x,bowlH(r)+0.35,b.z,2,3,1,0.7,0.2,0.45);}
@@ -554,7 +554,8 @@ function updCoins(dt){
 }
 function cpuThink(dt){if(two||!sim||sim.result)return;const b=sim.beys[1];if(b.state==='run'&&b.boost>=1&&Math.random()<dt*(0.4+DIFFS[diffIdx].skill))useBoost(1);}
 function updHud(){
-  for(let i=0;i<2;i++){const b=sim.beys[i];$('s'+i).style.width=(b.u*100).toFixed(1)+'%';$('u'+i).style.width=Math.min(100,b.burst*100).toFixed(0)+'%';$('c'+i).textContent=b.coins?('🪙 '+b.coins):'';
+  if(sim.result&&!sim.frz)sim.frz=sim.beys.map(b=>({u:b.u,bu:b.burst}));
+  for(let i=0;i<2;i++){const b=sim.beys[i];const fz=sim.frz&&sim.frz[i];$('s'+i).style.width=((fz?fz.u:b.u)*100).toFixed(1)+'%';$('u'+i).style.width=Math.min(100,(fz?fz.bu:b.burst)*100).toFixed(0)+'%';$('c'+i).textContent=b.coins?('🪙 '+b.coins):'';
     const bs=$('bs'+i);bs.classList.toggle('rdy',b.boost>=1&&b.state==='run');bs.innerHTML=b.boost>=1?'ブースト<br>⚡OK!':'ブースト<br>'+Math.floor(b.boost*100)+'%';}
 }
 // ================= result =================
