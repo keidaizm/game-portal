@@ -124,7 +124,7 @@ function newSim(){return {t:0,beys:[],coins:[],coinT:2.5,events:[],result:null,r
 // ---- Xtreme clutch: grab the rail, whip around it, then dash at the opponent ----
 function startClutch(sim,b,B,nx,nz,vo){
   const sp0=Math.hypot(b.vx,b.vz);const cr=nx*b.vz-nz*b.vx;const sg=Math.abs(cr)>0.6?(cr>0?1:-1):b.dir;
-  b.cl={t:0,dur:0.62+0.1*Math.min(1,b.atkF/3),sg,sp0:Math.max(7,sp0),vmax:22+b.atkF*2.2+b.tip*2};
+  b.cl={t:0,dur:0.62+0.1*Math.min(1,b.atkF/3),sg,sp0:Math.max(7,sp0),vmax:Math.min(24,15+b.atkF*0.9+b.tip*2)};
   b.dash=0;sim.events.push({t:'clutch',i:B.indexOf(b)});
 }
 function clutchStep(sim,b,dt,B){
@@ -145,7 +145,7 @@ function step(sim,dt){
   const B=sim.beys;sim.t+=dt;
   for(const b of B){
     if(sim.result&&sim.result.why==='spin'&&sim.result.winner===b.owner&&b.state==='run'){b.s=Math.max(b.s,b.smax*0.14);b.u=b.s/b.smax;}
-    if(b.dash>0)b.dash=Math.max(0,b.dash-dt);if(b.clT>0)b.clT-=dt;
+    if(b.dash>0)b.dash=Math.max(0,b.dash-dt);if(b.hcd>0)b.hcd-=dt;if(b.clT>0)b.clT-=dt;
     if(b.state==='run'&&b.cl){clutchStep(sim,b,dt,B);continue;}
     if(b.state!=='run')continue;
     let r=Math.hypot(b.x,b.z);const nx=r>1e-4?b.x/r:0,nz=r>1e-4?b.z/r:0;
@@ -164,7 +164,7 @@ function step(sim,dt){
     const k=Math.exp(-b.drag*dt);b.vx*=k;b.vz*=k;
     b.x+=b.vx*dt;b.z+=b.vz*dt;
     const sp=Math.hypot(b.vx,b.vz);
-    b.s-=(b.smax/b.life*(0.5+0.5*u)+4*sp)*dt;
+    b.s-=(b.smax/b.life*(0.5+0.5*u)+4*Math.min(sp,9))*dt;
     if(b.s<=0){b.s=0;b.state='fallen';b.fall=0;sim.events.push({t:'fall',i:B.indexOf(b)});}
     b.u=Math.max(0,b.s/b.smax);
     b.boost=Math.min(1,b.boost+dt*0.09);
@@ -191,7 +191,8 @@ function step(sim,dt){
       const vn=(a.vx-c.vx)*nx+(a.vz-c.vz)*nz;
       if(vn<0){
         const live=(a.state==='run'?a.u:0)+(c.state==='run'?c.u:0);
-        const closing=-vn+3.2*live*0.5;
+        const closing=Math.min(16,-vn+3.2*live*0.5);
+        const canDmg=!(a.hcd>0||c.hcd>0);
         const e=0.62;
         const j0=(1+e)*(-vn+1.6*live*0.5)/(1/a.m+1/c.m);
         // knockback scaled by opponent attack, reduced by own defense
@@ -203,9 +204,9 @@ function step(sim,dt){
         const tx=-nz,tz=nx,lat=0.9*(a.dir*a.u-c.dir*c.u);
         a.vx+=tx*lat;a.vz+=tz*lat;c.vx+=tx*lat;c.vz+=tz*lat;
         // damage
-        const dmgA=da*closing*DMG*c.atkF/a.defF*(a.state==='run'?1:0),dmgC=dc*closing*DMG*a.atkF/c.defF*(c.state==='run'?1:0);
+        const dmgA=canDmg?Math.min(a.smax*0.2,closing*DMG*c.atkF/a.defF)*(a.state==='run'?1:0):0,dmgC=canDmg?Math.min(c.smax*0.2,closing*DMG*a.atkF/c.defF)*(c.state==='run'?1:0):0;if(canDmg){a.hcd=c.hcd=0.2;}
         a.s=Math.max(0,a.s-dmgA);c.s=Math.max(0,c.s-dmgC);
-        a.burst+=Math.min(closing,9)*BUR*c.atkF/a.burstRes*(a.state==='run'?1:0);c.burst+=Math.min(closing,9)*BUR*a.atkF/c.burstRes*(c.state==='run'?1:0);
+        if(canDmg){a.burst+=da*Math.min(closing,9)*BUR*c.atkF/a.burstRes*(a.state==='run'?1:0);c.burst+=dc*Math.min(closing,9)*BUR*a.atkF/c.burstRes*(c.state==='run'?1:0);}
         a.boost=Math.min(1,a.boost+0.07);c.boost=Math.min(1,c.boost+0.07);
         a.hit=1;c.hit=1;
         sim.events.push({t:'hit',x:(a.x+c.x)/2,z:(a.z+c.z)/2,p:Math.min(1,closing/10),i:i,j:j});
