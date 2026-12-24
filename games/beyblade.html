@@ -145,7 +145,7 @@ function step(sim,dt){
   const B=sim.beys;sim.t+=dt;
   for(const b of B){
     if(sim.result&&sim.result.why==='spin'&&sim.result.winner===b.owner&&b.state==='run'){b.s=Math.max(b.s,b.smax*0.14);b.u=b.s/b.smax;}
-    if(b.dash>0)b.dash=Math.max(0,b.dash-dt);if(b.hcd>0)b.hcd-=dt;if(b.burst>0&&b.state==="run")b.burst=Math.max(0,b.burst-0.02*dt);if(b.clT>0)b.clT-=dt;
+    if(b.dash>0)b.dash=Math.max(0,b.dash-dt);if(b.hcd>0)b.hcd-=dt;if(b.clT>0)b.clT-=dt;
     if(b.state==='run'&&b.cl){clutchStep(sim,b,dt,B);continue;}
     if(b.state!=='run')continue;
     let r=Math.hypot(b.x,b.z);const nx=r>1e-4?b.x/r:0,nz=r>1e-4?b.z/r:0;
@@ -536,7 +536,7 @@ function onEnd(e){
   const r=sim.result,w=r?r.winner:-1;
   if(w>=0&&beyView[w]){
     const nm=two?dirName[w]:(w===0?'あなた':'あいて');const fn=names[e.why]||'';const ln=P[1-w]&&P[1-w].def.name;
-    const why2=e.why==='spin'?ln+' が さきに とまった！':(e.why==='out'?ln+' が ばしょがい！':(e.why==='burst'?ln+' が バースト！':'スタミナが おおい ほうの かち'));
+    const why2=e.why==='spin'?ln+' が さきに とまった！':(e.why==='out'?ln+' が そとに でた！':(e.why==='burst'?ln+' が バースト！':'スタミナが おおい ほうの かち'));
     showBanner('<span style="color:#ffe48a">🏆 '+nm+' の かち！</span><br><span style="font-size:.55em">'+fn+'</span><br><span style="font-size:.42em;color:#cfe">'+why2+'</span>',2800,true);
     const wv=beyView[w],lv=beyView[1-w];
     const ring=new THREE.Mesh(new THREE.TorusGeometry(1.5,0.1,10,56),new THREE.MeshBasicMaterial({color:0xffd23a,transparent:true,opacity:0.95}));ring.rotation.x=Math.PI/2;ring.position.y=0.1;wv.add(ring);wv.userData.winRing=ring;
@@ -603,7 +603,7 @@ function selectScreen(){leaveBattle();
   mode='select';const cur=selFor===0?selId:sel2Id;
   ui.innerHTML='<div class="pn"><h2>'+(two?dirName[selFor]+' の ベイを えらぼう':'ベイを えらぼう')+'</h2>'+carouselHtml(cur)+
    (two?'':'<div class="chips">'+DIFFS.map((d,i)=>'<button class="chip'+(i===diffIdx?' on':'')+'" data-a="diff" data-v="'+i+'">'+d.n+'<br><span style="font-size:11px;opacity:.8">コイン×'+d.mul+'</span></button>').join('')+'</div>')+
-   '<div class="chips"><button class="chip'+(SV.cover?'':' on')+'" data-a="cover" data-v="0">🏟 カバーなし<br><span style="font-size:10px;opacity:.85">ばしょがい あり</span></button><button class="chip'+(SV.cover?' on':'')+'" data-a="cover" data-v="1">🛡 カバーあり<br><span style="font-size:10px;opacity:.85">ばしょがい なし</span></button></div>'+'<button class="bt" data-a="go">'+(two&&selFor===0?'つぎへ →':'バトル スタート！')+'</button><button class="bt k s" data-a="menu">もどる</button></div>';
+   '<div class="chips"><button class="chip'+(SV.cover?'':' on')+'" data-a="cover" data-v="0">🏟 カバーなし<br><span style="font-size:10px;opacity:.85">そとに でたら まけ</span></button><button class="chip'+(SV.cover?' on':'')+'" data-a="cover" data-v="1">🛡 カバーあり<br><span style="font-size:10px;opacity:.85">そとに でない</span></button></div>'+'<button class="bt" data-a="go">'+(two&&selFor===0?'つぎへ →':'バトル スタート！')+'</button><button class="bt k s" data-a="menu">もどる</button></div>';
   setPreview(cur);
 }
 let delArm=null;
