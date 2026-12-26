@@ -58,6 +58,9 @@
     white-space: nowrap; flex: 0 0 auto;
   }
   .hudbtn:active { transform: scale(.95); }
+  .hudbtn.flush { border-color: #d98a2b; background: #3a2a12; color: #ffd36b; font-weight: 700; }
+  .hudbtn.flush:disabled { opacity: .35; }
+  .hudbtn.flush.on { background: #8a4a12; border-color: #ffb13a; color: #fff; }
   .hudcell { display: flex; flex-direction: column; align-items: center; line-height: 1.1; flex: 0 0 auto; }
   .hudcell span { font-size: 11px; color: #8aa0c4; }
   .hudcell b { font-size: 21px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -170,6 +173,7 @@
     <div class="hudcell" id="dist"><span>のこり</span><b>0</b></div>
     <div class="hudcell" id="score"><span>スコア</span><b>0</b></div>
     <div id="timerwrap"><div id="timerbar"></div></div>
+    <button class="hudbtn flush" id="flushBtn" disabled><span class="full">ながす</span> ▶▶</button>
     <button class="hudbtn" id="retryBtn"><span class="full">やりなおす</span><span class="mini">↺</span></button>
   </div>
   <div id="play">
@@ -212,7 +216,8 @@
   var PT = { LR: 50, UD: 50, UR: 100, UL: 100, DR: 100, DL: 100, X: 150, TH: 150, TV: 150 };
   var B_OVER = 100, B_CROSS = 200, B_FIXED = 500, B_CLEAR = 500, B_GOAL = 500;
   var P_WASTE = 100, P_SWAP = 50;   // おきなおしは 原作どおり 1かい −50
-  var TANK_SLOW = 0.3;                        // タンクは ゆっくり たまる
+  var TANK_SLOW = 0.3;
+  var FLUSH_MUL = 3.2;              // 「ながす」を おしたときの はやさ                        // タンクは ゆっくり たまる
 
   function fmt(n) {
     var s = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -439,7 +444,8 @@
       fixedTotal: st.fixed.length, fixedGot: 0,
       time: st.delay * (easy ? 1.6 : 1), maxTime: st.delay * (easy ? 1.6 : 1),
       speed: st.speed * (easy ? 0.75 : 1),
-      phase: 'ready', water: null, last: 0, spark: 0, deny: null, tick: 99
+      phase: 'ready', water: null, last: 0, spark: 0, deny: null, tick: 99,
+      flush: false, placed: 0
     };
     for (var q = 0; q < 5; q++) G.queue.push(rnd());
 
@@ -466,6 +472,9 @@
   /* ===== パイプを おく ===== */
   function place(cx, cy) {
     if (!G || (G.phase !== 'build' && G.phase !== 'flow')) return;
+    if (G.flush) {                                 // 「ながす」を おしたら もう おけない
+      G.deny = { x: cx, y: cy, t: performance.now() }; beep(160, 0.15, 'square', 0.04); drawAll(); return;
+    }
     if (cx < 0 || cy < 0 || cx >= COLS || cy >= ROWS) return;
     var c = G.grid[cx][cy];
     if (c.blocked || c.type === 'start' || c.type === 'goal' || c.fixed) {
@@ -476,6 +485,7 @@
     if (c.type) { G.swaps++; beep(300, 0.1, 'square', 0.04); }
     c.type = G.queue.shift();
     G.queue.push(rnd());
+    G.placed++;
     sfxPlace();
     drawAll();
   }
@@ -518,7 +528,7 @@
   function advance(dt) {
     var w = G.water;
     var here0 = G.grid[w.x][w.y];
-    var slow = isTank(here0.type) ? TANK_SLOW : 1;
+    var slow = (isTank(here0.type) ? TANK_SLOW : 1) * (G.flush ? FLUSH_MUL : 1);
     w.p += dt * G.speed * slow;
     if (w.p < 1) return;
     w.p = 1;
@@ -780,7 +790,7 @@
     eachPipe(function (c, px, py) { if (c.type === 'start' || c.type === 'goal') drawTankIcon(bctx, px, py, cell, c.type); });
 
     // マウスのとき、いま もっている パイプを うすく みせる
-    if (G.hover && (G.phase === 'build' || G.phase === 'flow')) {
+    if (G.hover && !G.flush && (G.phase === 'build' || G.phase === 'flow')) {
       var hx = G.hover.x, hy = G.hover.y, hc = G.grid[hx][hy];
       var px2 = hx * cell, py2 = hy * cell;
       var canPut = !hc.blocked && !hc.fixed && hc.type !== 'start' && hc.type !== 'goal' && !hc.flows.length
@@ -850,6 +860,10 @@
       $('fixedbox').className = 'chip' + (fixedDone() ? ' done' : '');
     } else { $('fixedbox').style.display = 'none'; }
     $('swaps').textContent = G.swaps ? G.swaps + 'かい −' + fmt(G.swaps * P_SWAP) : '0';
+    var fb = $('flushBtn');
+    fb.disabled = G.flush || !G.placed || (G.phase !== 'build' && G.phase !== 'flow');
+    fb.className = 'hudbtn flush' + (G.flush ? ' on' : '');
+
     drawSlots();
   }
 
@@ -893,6 +907,15 @@
   board.addEventListener('pointerleave', function () { if (G) G.hover = null; });
   $('backBtn').onclick = function () { cancelAnimationFrame(raf); G = null; closeOverlay(); buildStageGrid(); show('title'); };
   $('retryBtn').onclick = function () { if (G) startStage(G.idx); };
+  $('flushBtn').onclick = function () {
+    if (!G || G.flush || !G.placed) return;
+    if (G.phase !== 'build' && G.phase !== 'flow') return;
+    G.flush = true;
+    G.hover = null;
+    beep(520, 0.1, 'square', 0.05); setTimeout(function () { beep(760, 0.14, 'square', 0.05); }, 90);
+    if (G.phase === 'build') { G.time = 0; startFlow(); }
+    drawAll();
+  };
   $('modeEasy').onclick = function () { easy = true; $('modeEasy').classList.add('on'); $('modeNormal').classList.remove('on'); };
   $('modeNormal').onclick = function () { easy = false; $('modeNormal').classList.add('on'); $('modeEasy').classList.remove('on'); };
   $('soundBtn').onclick = function () {
