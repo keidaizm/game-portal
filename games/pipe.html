@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#070b16">
+<title>うちゅうパイプ</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: #070b16; color: #e8f0ff; touch-action: manipulation;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  #stars { position: fixed; inset: 0; z-index: 0; }
+  .screen { position: fixed; inset: 0; z-index: 2; display: none; }
+  .screen.on { display: flex; }
+
+  /* ---------- タイトル ---------- */
+  #title { flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; padding: 14px; overflow-y: auto; }
+  #title h1 {
+    margin: 4px 0 0; font-size: clamp(30px, 6.4vw, 58px); letter-spacing: .08em;
+    color: #7ee3ff; text-shadow: 0 0 18px rgba(80,200,255,.55);
+  }
+  .sub { margin: 0; font-size: clamp(13px, 2.3vw, 17px); color: #9fb4d8; text-align: center; }
+  #hiscore { color: #ffd36b; }
+  #hiscore b { font-size: 1.3em; }
+  .stagegrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; width: min(560px, 96vw); }
+  .stagebtn {
+    aspect-ratio: 1/1; border: 2px solid #2f4875; border-radius: 13px;
+    background: linear-gradient(160deg, #16213c, #0d1424); color: #cfe3ff;
+    font-size: clamp(15px, 3vw, 20px); font-weight: 700; font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+    padding: 0;
+  }
+  .stagebtn:active { transform: scale(.94); }
+  .stagebtn.locked { color: #44527a; border-color: #212d47; font-size: 15px; }
+  .stagebtn.cleared { border-color: #4fd58a; color: #8cf5bd; }
+  .stagebtn i { display: block; font-style: normal; font-size: 9px; color: #6fd8a6; font-weight: 400; }
+  .moderow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .pill {
+    padding: 9px 16px; border-radius: 999px; border: 2px solid #2f4875;
+    background: #101a2e; color: #9fb4d8; font-size: 14px; font-family: inherit; cursor: pointer;
+  }
+  .pill.on { background: #1d6fb8; border-color: #57b7ff; color: #fff; }
+  .hint { font-size: 12.5px; color: #7688ad; text-align: center; max-width: 560px; line-height: 1.75; }
+
+  /* ---------- ゲーム ---------- */
+  #game { flex-direction: column; }
+  #hud {
+    display: flex; align-items: center; gap: 10px; padding: 7px 12px;
+    background: rgba(10,16,30,.85); border-bottom: 1px solid #1d2a45; flex: 0 0 auto;
+  }
+  .hudbtn {
+    padding: 8px 12px; border-radius: 12px; border: 2px solid #2f4875;
+    background: #101a2e; color: #cfe3ff; font-size: 14px; font-family: inherit; cursor: pointer;
+    white-space: nowrap; flex: 0 0 auto;
+  }
+  .hudbtn:active { transform: scale(.95); }
+  .hudcell { display: flex; flex-direction: column; align-items: center; line-height: 1.1; flex: 0 0 auto; }
+  .hudcell span { font-size: 11px; color: #8aa0c4; }
+  .hudcell b { font-size: 21px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #dist b { color: #7ee3ff; }
+  #dist.ok b { color: #8cf5bd; }
+  #score b { color: #ffd36b; }
+  #timerwrap { flex: 1 1 auto; height: 12px; background: #121c30; border-radius: 999px; overflow: hidden; min-width: 30px; }
+  #timerbar { height: 100%; width: 100%; background: linear-gradient(90deg, #4fd58a, #ffd36b); }
+  #timerbar.hot { background: linear-gradient(90deg, #ff9a4d, #ff5b5b); }
+  #timerbar.flowing { background: linear-gradient(90deg, #35c6ff, #7ee3ff); }
+  .mini { display: none; }
+
+  #play { flex: 1 1 auto; display: flex; min-height: 0; min-width: 0; overflow: hidden; }
+  #side {
+    flex: 0 0 auto; width: 92px; padding: 8px 6px; display: flex; flex-direction: column;
+    align-items: center; gap: 4px; background: rgba(10,16,30,.6); border-right: 1px solid #1d2a45;
+  }
+  .lbl { font-size: 11px; color: #8aa0c4; }
+  .slot { background: #0d1424; border: 2px solid #26375a; border-radius: 11px;
+    width: 44px; height: 44px; flex: 0 0 auto; }
+  .slot.cur { width: 62px; height: 62px; }
+  .slot.cur { border-color: #ffd36b; box-shadow: 0 0 12px rgba(255,211,107,.35); }
+  #info { margin-top: auto; width: 100%; display: flex; flex-direction: column; gap: 5px; }
+  .chip {
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    padding: 4px 5px; border-radius: 11px; background: #101a2e; border: 2px solid #26375a;
+  }
+  .chip b { font-size: 15px; color: #7ee3ff; white-space: nowrap; }
+  #fixed.done b, #fixed.done { color: #8cf5bd; }
+  #boardwrap { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; overflow: hidden; padding: 5px; }
+  canvas { display: block; }
+
+  @media (orientation: portrait) {
+    #play { flex-direction: column; }
+    #side {
+      width: 100%; flex-direction: row; justify-content: center; align-items: center;
+      flex-wrap: wrap; gap: 6px; padding: 5px 6px; border-right: none; border-bottom: 1px solid #1d2a45;
+    }
+    #info { margin-top: 0; width: auto; flex-direction: row; gap: 6px; }
+    .chip { flex-direction: row; gap: 5px; padding: 4px 9px; }
+  }
+  @media (max-width: 620px) {
+    #hud { gap: 7px; padding: 7px 8px; }
+    .hudbtn { padding: 8px 11px; font-size: 16px; }
+    .full { display: none; }
+    .mini { display: inline; }
+    .hudcell b { font-size: 18px; }
+  }
+
+  /* ---------- オーバーレイ ---------- */
+  #overlay {
+    position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center;
+    background: rgba(5,9,18,.85); padding: 16px;
+  }
+  #overlay.on { display: flex; }
+  .card {
+    background: linear-gradient(160deg, #16213c, #0b1120); border: 2px solid #2f4875;
+    border-radius: 22px; padding: 22px 24px; text-align: center; max-width: 470px; width: 100%;
+    max-height: 94vh; overflow-y: auto;
+  }
+  .card h2 { margin: 0 0 8px; font-size: clamp(25px, 5.6vw, 36px); }
+  .card p { margin: 0 0 16px; color: #c4d6f0; font-size: clamp(16px, 2.5vw, 19px); line-height: 1.8; }
+  .card p.goal { font-size: clamp(20px, 3.3vw, 27px); color: #e8f0ff; font-weight: 700; }
+  .card p.goal b { color: #ffd36b; font-size: 1.25em; }
+  .card p.goal .note { display: block; margin-top: 5px; font-size: .72em; font-weight: 400; color: #9fb4d8; }
+  .card p.small { font-size: clamp(13px, 2vw, 15px); margin-bottom: 10px; color: #9fb4d8; }
+  .nw { white-space: nowrap; }
+  .bigbtn {
+    display: block; width: 100%; margin-top: 9px; padding: 15px; border-radius: 16px;
+    border: none; font-size: 19px; font-weight: 700; font-family: inherit; cursor: pointer;
+    background: linear-gradient(160deg, #35a7ff, #1d6fb8); color: #fff;
+  }
+  .bigbtn.sub { background: #1b2740; color: #cfe3ff; border: 2px solid #2f4875; }
+  .bigbtn:active { transform: scale(.97); }
+  .stars { font-size: 32px; letter-spacing: 6px; margin-bottom: 4px; }
+  .sc { text-align: left; margin: 0 0 12px; font-size: clamp(15px, 2.3vw, 18px); }
+  .sc div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 2px; color: #c4d6f0; }
+  .sc b { color: #8cf5bd; font-variant-numeric: tabular-nums; }
+  .sc b.minus { color: #ff9a9a; }
+  .sc .det { font-size: .76em; color: #8aa0c4; padding: 0 2px 2px 14px; display: block; }
+  .sc .tot { border-top: 2px solid #2f4875; margin-top: 4px; padding-top: 7px; font-weight: 700; color: #e8f0ff; }
+  .sc .tot b { color: #ffd36b; font-size: 1.3em; }
+  .best { color: #ffd36b; }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+
+<div id="title" class="screen on">
+  <h1>うちゅうパイプ</h1>
+  <p class="sub">ロケットに ねんりょうを とどけよう！ ぜん36ステージ</p>
+  <p class="sub" id="hiscore"></p>
+  <div class="moderow">
+    <button class="pill on" id="modeEasy">やさしい</button>
+    <button class="pill" id="modeNormal">ふつう</button>
+    <button class="pill on" id="soundBtn">おと ON</button>
+  </div>
+  <div class="stagegrid" id="stagegrid"></div>
+  <p class="hint">
+    ひだりの パイプを じゅんばんに タップして ならべよう。じかんが くると ねんりょうが ながれだす。<br>
+    「のこり」が 0に なるまで パイプを つなげたら クリア。あかい <b style="color:#ff9a76">きまった パイプ</b> は ぜんぶ とおすこと！<br>
+    ながれなかった パイプは −100てん、パイプの おきなおしは 1かい −50てん。「ふつう」は ながれが はやく、スコアは 1.5ばい。
+  </p>
+</div>
+
+<div id="game" class="screen">
+  <div id="hud">
+    <button class="hudbtn" id="backBtn"><span class="full">もどる</span><span class="mini">🏠</span></button>
+    <div class="hudcell"><span>ステージ</span><b id="stagelabel">1</b></div>
+    <div class="hudcell" id="dist"><span>のこり</span><b>0</b></div>
+    <div class="hudcell" id="score"><span>スコア</span><b>0</b></div>
+    <div id="timerwrap"><div id="timerbar"></div></div>
+    <button class="hudbtn" id="retryBtn"><span class="full">やりなおす</span><span class="mini">↺</span></button>
+  </div>
+  <div id="play">
+    <div id="side">
+      <span class="lbl">つぎの パイプ</span>
+      <canvas class="slot cur" id="q0"></canvas>
+      <canvas class="slot" id="q1"></canvas>
+      <canvas class="slot" id="q2"></canvas>
+      <canvas class="slot" id="q3"></canvas>
+      <canvas class="slot" id="q4"></canvas>
+      <div id="info">
+        <div class="chip" id="fixedbox"><span class="lbl">きまった</span><b id="fixed">0/0</b></div>
+        <div class="chip" id="swapbox"><span class="lbl">おきなおし</span><b id="swaps">0</b></div>
+      </div>
+    </div>
+    <div id="boardwrap"><canvas id="board"></canvas></div>
+  </div>
+</div>
+
+<div id="overlay"><div class="card" id="card"></div></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===== きほん ===== */
+  var COLS = 9, ROWS = 7, STAGE_N = 36;
+  var DIRS = { U: [0, -1], R: [1, 0], D: [0, 1], L: [-1, 0] };
+  var OPP = { U: 'D', D: 'U', L: 'R', R: 'L' };
+  var TYPES = {
+    LR: ['L', 'R'], UD: ['U', 'D'],
+    UR: ['U', 'R'], UL: ['U', 'L'], DR: ['D', 'R'], DL: ['D', 'L'],
+    TH: ['L', 'R'], TV: ['U', 'D'],          // タンクつき
+    X:  ['U', 'R', 'D', 'L']
+  };
+  var CURVES = ['UR', 'UL', 'DR', 'DL'];
+  function isTank(t) { return t === 'TH' || t === 'TV'; }
+
+  // パイプの かたちごとの てんすう（原作にならって かたちで ちがう）
+  var PT = { LR: 50, UD: 50, UR: 100, UL: 100, DR: 100, DL: 100, X: 150, TH: 150, TV: 150 };
+  var B_OVER = 100, B_CROSS = 200, B_FIXED = 500, B_CLEAR = 500, B_GOAL = 500;
+  var P_WASTE = 100, P_SWAP = 50;   // おきなおしは 原作どおり 1かい −50
+  var TANK_SLOW = 0.3;                        // タンクは ゆっくり たまる
+
+  function fmt(n) {
+    var s = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (n < 0 ? '-' : '') + s;
+  }
+
+  /* ===== ステージ生成（ステージ番号で きまる・かならず クリアできる形） ===== */
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function typeFor(inDir, outDir) {
+    var a = OPP[inDir], b = outDir;                 // つながる 2ほうこう
+    for (var k in TYPES) {
+      if (k === 'X' || k === 'TH' || k === 'TV') continue;
+      var p = TYPES[k];
+      if ((p[0] === a && p[1] === b) || (p[0] === b && p[1] === a)) return k;
+    }
+    return 'LR';
+  }
+
+  var stageCache = {};
+  function stageDef(i) {
+    if (stageCache[i]) return stageCache[i];
+    var dist   = Math.min(30, 5 + Math.round(i * 0.72));
+    var speed  = 0.50 + i * 0.017;
+    var delay  = Math.max(10, 23 - i * 0.36);
+    var nBlock = i < 2 ? 0 : Math.min(11, 1 + Math.floor(i / 2.6));
+    var nFixed = i < 6 ? 0 : Math.min(4, 1 + Math.floor((i - 6) / 7));
+    var hasGoal = (i >= 3 && i % 3 === 0) || i === STAGE_N - 1;
+    var tanks  = i >= 11;
+    var wrap   = i >= 23;
+    var need = dist + 5;
+
+    var path = null, start = null, rng;
+    for (var attempt = 0; attempt < 40 && !path; attempt++) {
+      rng = mulberry32(7919 * (i + 1) + attempt * 104729);
+      var sx = rng() < 0.5 ? 0 : (rng() < 0.5 ? COLS - 1 : (1 + Math.floor(rng() * (COLS - 2))));
+      var sy = Math.floor(rng() * ROWS);
+      var seen = {}, cells = [{ x: sx, y: sy }];
+      seen[sx + ',' + sy] = 1;
+      var cur = { x: sx, y: sy }, lastDir = null, ok = true;
+      for (var step = 0; step < need; step++) {
+        var opts = [];
+        for (var d in DIRS) {
+          var nx = cur.x + DIRS[d][0], ny = cur.y + DIRS[d][1];
+          if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+          if (seen[nx + ',' + ny]) continue;
+          opts.push({ d: d, x: nx, y: ny, w: (d === lastDir ? 2.2 : 1) });
+        }
+        if (!opts.length) { ok = false; break; }
+        var tot = 0; opts.forEach(function (o) { tot += o.w; });
+        var r = rng() * tot, pick = opts[0];
+        for (var oi = 0; oi < opts.length; oi++) { r -= opts[oi].w; if (r <= 0) { pick = opts[oi]; break; } }
+        cells.push({ x: pick.x, y: pick.y });
+        cells[cells.length - 2].out = pick.d;
+        cells[cells.length - 1].in = pick.d;
+        seen[pick.x + ',' + pick.y] = 1;
+        cur = { x: pick.x, y: pick.y }; lastDir = pick.d;
+      }
+      if (ok && cells.length >= need) { path = cells; start = { x: sx, y: sy, dir: cells[0].out }; }
+    }
+    if (!path) {                                   // ほぼ おきないが ほけん
+      path = []; start = { x: 0, y: 0, dir: 'R' };
+      for (var k2 = 0; k2 < COLS; k2++) path.push({ x: k2, y: 0, in: k2 ? 'R' : null, out: 'R' });
+    }
+
+    // きまったパイプ（さいしょから おいてある）
+    var fixed = [];
+    for (var f = 0; f < nFixed; f++) {
+      var idx = 2 + Math.floor(rng() * (path.length - 4));
+      var c = path[idx];
+      if (!c.in || !c.out) continue;
+      if (fixed.some(function (q) { return q.x === c.x && q.y === c.y; })) continue;
+      fixed.push({ x: c.x, y: c.y, type: typeFor(c.in, c.out) });
+    }
+
+    // いわ（ルート以外のマス）
+    var onPath = {};
+    path.forEach(function (c) { onPath[c.x + ',' + c.y] = 1; });
+    var free = [];
+    for (var x = 0; x < COLS; x++) for (var y = 0; y < ROWS; y++)
+      if (!onPath[x + ',' + y]) free.push([x, y]);
+    var blocks = [];
+    for (var b = 0; b < nBlock && free.length; b++)
+      blocks.push(free.splice(Math.floor(rng() * free.length), 1)[0]);
+
+    // よこの かべの あな（はんたいがわへ ワープ）
+    var wraps = [];
+    if (wrap) {
+      var wr = Math.floor(rng() * ROWS);
+      if (wr !== start.y) wraps.push(wr);
+    }
+
+    var last = path[path.length - 1];
+    var def = {
+      dist: dist, speed: speed, delay: delay, tanks: tanks,
+      start: [start.x, start.y, start.dir],
+      blocks: blocks, fixed: fixed, wraps: wraps, path: path,
+      goal: hasGoal && last.in ? [last.x, last.y, OPP[last.in]] : null
+    };
+    stageCache[i] = def;
+    return def;
+  }
+
+  /* ===== じょうたい ===== */
+  var easy = true, soundOn = true;
+  var progress = loadProgress();
+  var G = null, raf = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var board = $('board'), bctx = board.getContext('2d');
+  var slots = [$('q0'), $('q1'), $('q2'), $('q3'), $('q4')];
+  var cell = 50, boardW = 0, boardH = 0;
+
+  /* ===== おと ===== */
+  var ac = null;
+  function beep(freq, dur, type, vol) {
+    if (!soundOn) return;
+    try {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || 'sine'; o.frequency.value = freq;
+      g.gain.value = vol || 0.08;
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+      o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime + dur);
+    } catch (e) {}
+  }
+  function sfxPlace() { beep(620, 0.07, 'triangle', 0.06); }
+  function sfxClear() { [523, 659, 784, 1046].forEach(function (f, i) { setTimeout(function () { beep(f, 0.18, 'triangle', 0.09); }, i * 120); }); }
+  function sfxFail() { [330, 247].forEach(function (f, i) { setTimeout(function () { beep(f, 0.3, 'sawtooth', 0.06); }, i * 160); }); }
+
+  /* ===== セーブ ===== */
+  function loadProgress() {
+    try { return JSON.parse(localStorage.getItem('uchu-pipe') || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+  function saveProgress() { try { localStorage.setItem('uchu-pipe', JSON.stringify(progress)); } catch (e) {} }
+  function stageRec(i) {
+    var v = progress['s' + i];
+    if (!v) return null;
+    if (v === true) return { c: true, best: 0 };
+    return v;
+  }
+  function recordStage(i, score) {
+    var r = stageRec(i) || { c: true, best: 0 };
+    r.c = true;
+    if (score > (r.best || 0)) r.best = score;
+    progress['s' + i] = r; saveProgress();
+  }
+  function unlocked(i) { return i === 0 || !!stageRec(i - 1) || !!stageRec(i); }
+  function totalBest() {
+    var t = 0;
+    for (var i = 0; i < STAGE_N; i++) { var r = stageRec(i); if (r) t += (r.best || 0); }
+    return t;
+  }
+
+  /* ===== ほしぞら ===== */
+  (function starfield() {
+    var cv = $('stars'), ctx = cv.getContext('2d');
+    function draw() {
+      var w = cv.width = innerWidth, h = cv.height = innerHeight;
+      ctx.fillStyle = '#070b16'; ctx.fillRect(0, 0, w, h);
+      for (var i = 0; i < 150; i++) {
+        ctx.globalAlpha = 0.25 + Math.random() * 0.7;
+        ctx.fillStyle = Math.random() < 0.15 ? '#9fd8ff' : '#ffffff';
+        ctx.beginPath(); ctx.arc(Math.random() * w, Math.random() * h, Math.random() * 1.4 + 0.3, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    draw(); addEventListener('resize', draw);
+  })();
+
+  function show(id) { ['title', 'game'].forEach(function (s) { $(s).classList.toggle('on', s === id); }); }
+  function overlay(html) { $('card').innerHTML = html; $('overlay').classList.add('on'); }
+  function closeOverlay() { $('overlay').classList.remove('on'); }
+
+  function buildStageGrid() {
+    var g = $('stagegrid'); g.innerHTML = '';
+    for (var i = 0; i < STAGE_N; i++) (function (i) {
+      var rec = stageRec(i);
+      var b = document.createElement('button');
+      b.className = 'stagebtn' + (unlocked(i) ? '' : ' locked') + (rec ? ' cleared' : '');
+      b.innerHTML = unlocked(i) ? (i + 1) + (rec && rec.best ? '<i>' + fmt(rec.best) + '</i>' : '') : '🔒';
+      b.onclick = function () { if (unlocked(i)) startStage(i); };
+      g.appendChild(b);
+    })(i);
+    var t = totalBest();
+    $('hiscore').innerHTML = t ? 'ハイスコア ごうけい <b>' + fmt(t) + '</b> てん' : '';
+  }
+
+  /* ===== ピース ===== */
+  var BAG = ['LR', 'LR', 'UD', 'UD', 'UR', 'UL', 'DR', 'DL', 'UR', 'UL', 'DR', 'DL', 'X'];
+  var BAG_T = BAG.concat(['TH', 'TV']);
+  function rnd() {
+    var b = (G && G.tanks) ? BAG_T : BAG;
+    return b[(Math.random() * b.length) | 0];
+  }
+
+  /* ===== ステージ かいし ===== */
+  function startStage(idx) {
+    cancelAnimationFrame(raf);
+    var st = stageDef(idx);
+    var grid = [];
+    for (var x = 0; x < COLS; x++) {
+      grid[x] = [];
+      for (var y = 0; y < ROWS; y++) grid[x][y] = { type: null, blocked: false, flows: [] };
+    }
+    st.blocks.forEach(function (b) { grid[b[0]][b[1]].blocked = true; });
+    st.fixed.forEach(function (f) { grid[f.x][f.y].type = f.type; grid[f.x][f.y].fixed = true; });
+    var s = st.start;
+    grid[s[0]][s[1]].type = 'start'; grid[s[0]][s[1]].dir = s[2];
+    if (st.goal) { grid[st.goal[0]][st.goal[1]].type = 'goal'; grid[st.goal[0]][st.goal[1]].dir = st.goal[2]; }
+
+    G = {
+      idx: idx, st: st, grid: grid, tanks: st.tanks,
+      queue: [], count: 0, score: 0, crossLoops: 0, swaps: 0,
+      fixedTotal: st.fixed.length, fixedGot: 0,
+      time: st.delay * (easy ? 1.6 : 1), maxTime: st.delay * (easy ? 1.6 : 1),
+      speed: st.speed * (easy ? 0.75 : 1),
+      phase: 'ready', water: null, last: 0, spark: 0, deny: null, tick: 99
+    };
+    for (var q = 0; q < 5; q++) G.queue.push(rnd());
+
+    $('stagelabel').textContent = (idx + 1);
+    $('timerbar').className = '';
+    closeOverlay(); show('game'); resize(); drawAll();
+    requestAnimationFrame(function () { if (G) { resize(); drawAll(); } });
+
+    overlay(
+      '<h2>ステージ ' + (idx + 1) + '</h2>' +
+      '<p class="goal"><span class="nw">パイプを <b>' + st.dist + 'こ</b></span> <span class="nw">つなげよう！</span>' +
+      (st.fixed.length ? '<span class="note">あかい きまったパイプ ' + st.fixed.length + 'こ も ぜんぶ とおす</span>' : '') +
+      (st.goal ? '<span class="note">さいごは ロケット🚀に とどけてね</span>' : '') +
+      (st.tanks ? '<span class="note">タンクつきパイプは ねんりょうが ゆっくり たまる</span>' : '') +
+      (st.wraps.length ? '<span class="note">かべの あなは はんたいがわへ つながる</span>' : '') +
+      '</p>' +
+      '<button class="bigbtn" id="goBtn">スタート</button>'
+    );
+    $('goBtn').onclick = function () {
+      closeOverlay(); G.phase = 'build'; G.last = performance.now(); beep(880, 0.12, 'square', 0.05); loop();
+    };
+  }
+
+  /* ===== パイプを おく ===== */
+  function place(cx, cy) {
+    if (!G || (G.phase !== 'build' && G.phase !== 'flow')) return;
+    if (cx < 0 || cy < 0 || cx >= COLS || cy >= ROWS) return;
+    var c = G.grid[cx][cy];
+    if (c.blocked || c.type === 'start' || c.type === 'goal' || c.fixed) {
+      G.deny = { x: cx, y: cy, t: performance.now() }; beep(160, 0.15, 'square', 0.04); drawAll(); return;
+    }
+    if (c.flows.length) { G.deny = { x: cx, y: cy, t: performance.now() }; beep(160, 0.15, 'square', 0.04); drawAll(); return; }
+    if (G.water && G.water.x === cx && G.water.y === cy) return;
+    if (c.type) { G.swaps++; beep(300, 0.1, 'square', 0.04); }
+    c.type = G.queue.shift();
+    G.queue.push(rnd());
+    sfxPlace();
+    drawAll();
+  }
+
+  /* ===== ループ ===== */
+  function loop() {
+    if (!G) return;
+    raf = requestAnimationFrame(loop);
+    var now = performance.now();
+    var dt = Math.min(0.05, (now - G.last) / 1000);
+    G.last = now; G.spark += dt;
+
+    if (G.phase === 'build') {
+      G.time -= dt;
+      var sec = Math.ceil(G.time);
+      if (sec !== G.tick) { G.tick = sec; if (sec <= 5 && sec > 0) beep(900, 0.07, 'square', 0.05); }
+      if (G.time <= 0) { G.time = 0; startFlow(); }
+    } else if (G.phase === 'flow') {
+      advance(dt);
+    }
+    drawAll();
+  }
+
+  function startFlow() {
+    G.phase = 'flow';
+    var s = G.st.start, d = G.grid[s[0]][s[1]].dir;
+    G.water = { x: s[0], y: s[1], entry: OPP[d], exit: d, p: 0 };
+    G.grid[s[0]][s[1]].flows = [G.water];
+    $('timerbar').className = 'flowing';
+    beep(220, 0.25, 'sine', 0.05);
+  }
+
+  function portsOf(c) {
+    if (c.type === 'start' || c.type === 'goal') return [c.dir];
+    return TYPES[c.type] || [];
+  }
+  function goalLeft() { return G.st.dist - G.count; }
+  function fixedDone() { return G.fixedGot >= G.fixedTotal; }
+
+  function advance(dt) {
+    var w = G.water;
+    var here0 = G.grid[w.x][w.y];
+    var slow = isTank(here0.type) ? TANK_SLOW : 1;
+    w.p += dt * G.speed * slow;
+    if (w.p < 1) return;
+    w.p = 1;
+
+    var here = G.grid[w.x][w.y];
+    if (here.type !== 'start' && here.type !== 'goal') {
+      G.count++;
+      G.score += PT[here.type] || 50;
+      if (here.type === 'X' && here.flows.length === 2) { G.crossLoops++; G.score += B_CROSS; }
+      if (here.fixed && !here.counted) { here.counted = true; G.fixedGot++; if (fixedDone()) beep(1200, 0.14, 'triangle', 0.06); }
+      if (G.count % 3 === 0) beep(480 + Math.min(G.count, 30) * 12, 0.05, 'sine', 0.035);
+    }
+    if (here.type === 'goal') { finish(G.count >= G.st.dist && fixedDone(), 'goal'); return; }
+
+    var d = DIRS[w.exit];
+    var nx = w.x + d[0], ny = w.y + d[1];
+    if ((nx < 0 || nx >= COLS) && G.st.wraps.indexOf(w.y) >= 0) nx = (nx + COLS) % COLS;  // かべの あな
+    if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) { spill(); return; }
+    var n = G.grid[nx][ny];
+    if (n.blocked || !n.type) { spill(); return; }
+    var entry = OPP[w.exit], ports = portsOf(n), exit;
+    if (ports.indexOf(entry) < 0) { spill(); return; }
+    if (n.type === 'X') {
+      exit = OPP[entry];
+      var axis = (entry === 'L' || entry === 'R') ? 'h' : 'v';
+      if (n.usedAxis === axis || n.flows.length >= 2) { spill(); return; }
+      n.usedAxis = n.usedAxis ? 'both' : axis;
+    } else if (n.type === 'goal') {
+      exit = null;
+    } else {
+      if (n.flows.length) { spill(); return; }
+      exit = ports[0] === entry ? ports[1] : ports[0];
+    }
+    var nw = { x: nx, y: ny, entry: entry, exit: exit, p: 0 };
+    n.flows.push(nw); G.water = nw;
+  }
+
+  function spill() { finish(G.count >= G.st.dist && fixedDone() && !G.st.goal, 'spill'); }
+
+  /* ===== けっか ===== */
+  function finish(ok, how) {
+    G.phase = 'done';
+    cancelAnimationFrame(raf);
+
+    var waste = 0;
+    for (var x = 0; x < COLS; x++) for (var y = 0; y < ROWS; y++) {
+      var c = G.grid[x][y];
+      if (c.type && c.type !== 'start' && c.type !== 'goal' && !c.flows.length) waste++;
+    }
+    var over = Math.max(0, G.count - G.st.dist);
+    var bonus = over * B_OVER + G.crossLoops * B_CROSS
+              + (G.fixedTotal && fixedDone() ? B_FIXED : 0)
+              + (ok && G.st.goal ? B_GOAL : 0) + (ok ? B_CLEAR : 0);
+    var penalty = waste * P_WASTE + G.swaps * P_SWAP;
+    var mul = easy ? 1 : 1.5;
+    var total = Math.max(0, Math.round((G.score + bonus - penalty) * mul));
+    drawAll();
+
+    var detail = [];
+    if (over) detail.push(over + 'こ よぶんに つないだ +' + fmt(over * B_OVER));
+    if (G.crossLoops) detail.push('じゅうじ 2かいどおり ' + G.crossLoops + ' +' + fmt(G.crossLoops * B_CROSS));
+    if (G.fixedTotal && fixedDone()) detail.push('きまったパイプ ぜんぶ +' + fmt(B_FIXED));
+    if (ok && G.st.goal) detail.push('ロケット とうちゃく +' + fmt(B_GOAL));
+    if (ok) detail.push('クリア +' + fmt(B_CLEAR));
+    var pdetail = [];
+    if (waste) pdetail.push('ながれなかった パイプ ' + waste + 'こ −' + fmt(waste * P_WASTE));
+    if (G.swaps) pdetail.push('おきなおし ' + G.swaps + 'かい −' + fmt(G.swaps * P_SWAP));
+
+    var sheet =
+      '<div class="sc">' +
+        '<div><span>つないだ パイプ ' + G.count + 'こ</span><b>+' + fmt(G.score) + '</b></div>' +
+        '<div><span>ボーナス</span><b>+' + fmt(bonus) + '</b></div>' +
+        (detail.length ? '<span class="det">' + detail.join('　/　') + '</span>' : '') +
+        '<div><span>ペナルティ</span><b class="minus">' + (penalty ? '−' + fmt(penalty) : '0') + '</b></div>' +
+        (pdetail.length ? '<span class="det">' + pdetail.join('　/　') + '</span>' : '') +
+        (mul !== 1 ? '<div><span>ふつうモード</span><b>×' + mul + '</b></div>' : '') +
+        '<div class="tot"><span>ごうけい</span><b>' + fmt(total) + 'てん</b></div>' +
+      '</div>';
+
+    var prevBest = (stageRec(G.idx) || {}).best || 0;
+    var isBest = ok && total > prevBest;
+    if (ok) recordStage(G.idx, total);
+
+    if (ok) {
+      sfxClear();
+      var stars = over >= 8 ? '⭐⭐⭐' : (over >= 3 ? '⭐⭐' : '⭐');
+      var last = G.idx >= STAGE_N - 1;
+      overlay(
+        '<div class="stars">' + stars + '</div><h2>クリア！</h2>' + sheet +
+        '<p class="small">' + (isBest ? '<b class="best">ハイスコア こうしん！</b><br>' : '') +
+        'ぜんステージ ごうけい ' + fmt(totalBest()) + 'てん' + (last ? '<br>ぜんぶ クリア、すごい！' : '') + '</p>' +
+        (last ? '' : '<button class="bigbtn" id="nextBtn">つぎの ステージ</button>') +
+        '<button class="bigbtn sub" id="homeBtn">ステージ えらび</button>'
+      );
+      if (!last) $('nextBtn').onclick = function () { startStage(G.idx + 1); };
+    } else {
+      sfxFail();
+      var why = G.count < G.st.dist ? 'パイプの かずが たりなかった…'
+        : (!fixedDone() ? 'あかい きまったパイプを ぜんぶ とおせなかった…' : 'ロケットに とどかなかった…');
+      overlay(
+        '<h2>ざんねん…</h2>' +
+        '<p>' + (how === 'goal' ? 'ロケットに ついたけど…' : 'ねんりょうが こぼれちゃった！') + '<br>' + why + '</p>' +
+        '<p class="small">つないだ パイプ ' + G.count + ' / ' + G.st.dist + 'こ' +
+        (G.fixedTotal ? '　きまったパイプ ' + G.fixedGot + ' / ' + G.fixedTotal + 'こ' : '') + '</p>' +
+        '<button class="bigbtn" id="againBtn">もういちど</button>' +
+        '<button class="bigbtn sub" id="homeBtn">ステージ えらび</button>'
+      );
+      $('againBtn').onclick = function () { startStage(G.idx); };
+    }
+    var hb = $('homeBtn');
+    if (hb) hb.onclick = function () { closeOverlay(); buildStageGrid(); show('title'); };
+  }
+
+  /* ===== えがく ===== */
+  function resize() {
+    board.style.width = '0px'; board.style.height = '0px';
+    var wrap = $('boardwrap');
+    var w = wrap.clientWidth - 8, h = wrap.clientHeight - 8;
+    cell = Math.max(26, Math.floor(Math.min(w / COLS, h / ROWS)));
+    boardW = cell * COLS; boardH = cell * ROWS;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    board.width = boardW * dpr; board.height = boardH * dpr;
+    board.style.width = boardW + 'px'; board.style.height = boardH + 'px';
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  function tubePaths(type, dir) {
+    var ports = (type === 'start' || type === 'goal') ? [dir] : (TYPES[type] || []);
+    if (ports.length === 4) return [['L', 'R'], ['U', 'D']];
+    if (ports.length === 2) return [[ports[0], ports[1]]];
+    if (ports.length === 1) return [[ports[0]]];
+    return [];
+  }
+  function strokeTube(ctx, cx, cy, size, type, dir, color, wRatio) {
+    var paths = tubePaths(type, dir);
+    if (!paths.length) return;
+    var half = size / 2, mx = cx + half, my = cy + half, reach = half + 1;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = color; ctx.lineWidth = size * wRatio;
+    ctx.beginPath();
+    paths.forEach(function (seq) {
+      if (seq.length === 1) {
+        var d0 = DIRS[seq[0]];
+        ctx.moveTo(mx, my); ctx.lineTo(mx + d0[0] * reach, my + d0[1] * reach);
+      } else {
+        var a = DIRS[seq[0]], b = DIRS[seq[1]];
+        ctx.moveTo(mx + a[0] * reach, my + a[1] * reach);
+        ctx.lineTo(mx, my);
+        ctx.lineTo(mx + b[0] * reach, my + b[1] * reach);
+      }
+    });
+    ctx.stroke();
+  }
+  function drawTankBulb(ctx, cx, cy, size, fill) {
+    var mx = cx + size / 2, my = cy + size / 2, r = size * 0.26;
+    ctx.beginPath(); ctx.arc(mx, my, r, 0, 7);
+    ctx.fillStyle = '#0b1220'; ctx.fill();
+    ctx.lineWidth = Math.max(2, size * 0.07); ctx.strokeStyle = fill ? '#3ed0ff' : '#6b7ea8'; ctx.stroke();
+    if (fill) { ctx.beginPath(); ctx.arc(mx, my, r * 0.58, 0, 7); ctx.fillStyle = '#3ed0ff'; ctx.fill(); }
+  }
+  function drawTank(ctx, cx, cy, size, type) {
+    ctx.fillStyle = type === 'start' ? '#2a5e8c' : '#7a4a9c';
+    roundRect(ctx, cx + size * 0.14, cy + size * 0.14, size * 0.72, size * 0.72, size * 0.18);
+    ctx.fill();
+    ctx.strokeStyle = type === 'start' ? '#67c8ff' : '#d9a6ff';
+    ctx.lineWidth = Math.max(2, size * 0.05); ctx.stroke();
+  }
+  function drawTankIcon(ctx, cx, cy, size, type) {
+    ctx.font = (size * 0.3) + 'px serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(type === 'start' ? '⛽' : '🚀', cx + size * 0.3, cy + size * 0.3);
+  }
+  function drawWater(ctx, cx, cy, size, flows) {
+    if (!flows || !flows.length) return;
+    var half = size / 2, mx = cx + half, my = cy + half, reach = half + 1;
+    ctx.strokeStyle = '#3ed0ff'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.lineWidth = size * 0.24;
+    ctx.shadowColor = 'rgba(62,208,255,.75)'; ctx.shadowBlur = size * 0.18;
+    flows.forEach(function (f) {
+      var p = (G && f === G.water) ? f.p : 1;
+      var e = DIRS[f.entry], o = f.exit ? DIRS[f.exit] : null;
+      var ex = mx + e[0] * reach, ey = my + e[1] * reach;
+      ctx.beginPath();
+      if (p <= 0.5) {
+        var a = p / 0.5;
+        ctx.moveTo(ex, ey); ctx.lineTo(ex + (mx - ex) * a, ey + (my - ey) * a);
+      } else {
+        ctx.moveTo(ex, ey); ctx.lineTo(mx, my);
+        if (o) { var b = (p - 0.5) / 0.5; ctx.lineTo(mx + o[0] * reach * b, my + o[1] * reach * b); }
+      }
+      ctx.stroke();
+    });
+    ctx.shadowBlur = 0;
+  }
+  function eachPipe(fn) {
+    for (var x = 0; x < COLS; x++) for (var y = 0; y < ROWS; y++) {
+      var c = G.grid[x][y];
+      if (c.type) fn(c, x * cell, y * cell);
+    }
+  }
+
+  function drawAll() {
+    if (!G) return;
+    bctx.clearRect(0, 0, boardW, boardH);
+
+    for (var x = 0; x < COLS; x++) for (var y = 0; y < ROWS; y++) {
+      var c = G.grid[x][y], px = x * cell, py = y * cell;
+      bctx.fillStyle = c.blocked ? '#2b1b26' : ((x + y) % 2 ? '#101a2c' : '#0d1526');
+      roundRect(bctx, px + 1.5, py + 1.5, cell - 3, cell - 3, cell * 0.14);
+      bctx.fill();
+      bctx.strokeStyle = c.blocked ? '#5a3550' : '#1b2740';
+      bctx.lineWidth = 2; bctx.stroke();
+      if (c.blocked) {
+        bctx.font = (cell * 0.44) + 'px serif';
+        bctx.textAlign = 'center'; bctx.textBaseline = 'middle';
+        bctx.fillText('🪨', px + cell / 2, py + cell / 2);
+      }
+    }
+
+    // かべの あな
+    G.st.wraps.forEach(function (ry) {
+      bctx.save(); bctx.fillStyle = '#ffd36b'; bctx.globalAlpha = 0.85;
+      bctx.font = (cell * 0.3) + 'px sans-serif';
+      bctx.textAlign = 'center'; bctx.textBaseline = 'middle';
+      bctx.fillText('▶', 3, ry * cell + cell / 2);
+      bctx.fillText('▶', boardW - 3, ry * cell + cell / 2);
+      bctx.restore();
+    });
+
+    // のこり びょうすう
+    if (G.phase === 'build' || G.phase === 'ready') {
+      var sec = Math.max(0, Math.ceil(G.time));
+      var hot = sec <= 5, frac = G.time - Math.floor(G.time);
+      var pulse = hot ? 1 + 0.2 * (1 - frac) : 1;
+      bctx.save();
+      bctx.textAlign = 'center'; bctx.textBaseline = 'middle';
+      bctx.fillStyle = hot ? '#ff8a76' : '#7ee3ff';
+      bctx.globalAlpha = hot ? 0.38 : 0.2;
+      bctx.font = '700 ' + (cell * 2.6 * pulse) + 'px "Hiragino Maru Gothic ProN", sans-serif';
+      bctx.fillText(sec, boardW / 2, boardH / 2 - cell * 0.25);
+      bctx.globalAlpha = hot ? 0.5 : 0.32;
+      bctx.font = '700 ' + (cell * 0.44) + 'px "Hiragino Maru Gothic ProN", sans-serif';
+      bctx.fillText('びょうで ながれだす', boardW / 2, boardH / 2 + cell * 1.4);
+      bctx.restore();
+    }
+
+    eachPipe(function (c, px, py) { if (c.type === 'start' || c.type === 'goal') drawTank(bctx, px, py, cell, c.type); });
+    eachPipe(function (c, px, py) { strokeTube(bctx, px, py, cell, c.type, c.dir, c.fixed ? '#b4603f' : '#51648f', 0.40); });
+    eachPipe(function (c, px, py) { strokeTube(bctx, px, py, cell, c.type, c.dir, c.fixed ? '#2a1410' : '#0b1220', 0.26); });
+    eachPipe(function (c, px, py) { if (isTank(c.type)) drawTankBulb(bctx, px, py, cell, c.flows.length > 0); });
+    eachPipe(function (c, px, py) { drawWater(bctx, px, py, cell, c.flows); });
+    eachPipe(function (c, px, py) { if (isTank(c.type)) drawTankBulb(bctx, px, py, cell, c.flows.length > 0); });
+    eachPipe(function (c, px, py) { if (c.type === 'start' || c.type === 'goal') drawTankIcon(bctx, px, py, cell, c.type); });
+
+    // マウスのとき、いま もっている パイプを うすく みせる
+    if (G.hover && (G.phase === 'build' || G.phase === 'flow')) {
+      var hx = G.hover.x, hy = G.hover.y, hc = G.grid[hx][hy];
+      var px2 = hx * cell, py2 = hy * cell;
+      var canPut = !hc.blocked && !hc.fixed && hc.type !== 'start' && hc.type !== 'goal' && !hc.flows.length
+                   && !(G.water && G.water.x === hx && G.water.y === hy);
+      bctx.save();
+      if (canPut) {
+        var swap = !!hc.type;
+        bctx.globalAlpha = 0.5;
+        bctx.strokeStyle = swap ? '#ffd36b' : '#7ee3ff'; bctx.lineWidth = 2.5;
+        roundRect(bctx, px2 + 3, py2 + 3, cell - 6, cell - 6, cell * 0.14);
+        bctx.stroke();
+        bctx.globalAlpha = swap ? 0.45 : 0.38;
+        strokeTube(bctx, px2, py2, cell, G.queue[0], null, swap ? '#ffd36b' : '#9fd8ff', 0.36);
+        bctx.globalAlpha = swap ? 0.75 : 0.6;
+        strokeTube(bctx, px2, py2, cell, G.queue[0], null, '#0b1220', 0.22);
+        if (isTank(G.queue[0])) { bctx.globalAlpha = 0.6; drawTankBulb(bctx, px2, py2, cell, false); }
+        if (swap) {
+          bctx.globalAlpha = 0.9;
+          bctx.fillStyle = '#ffb3b3';
+          bctx.font = '700 ' + (cell * 0.22) + 'px "Hiragino Maru Gothic ProN", sans-serif';
+          bctx.textAlign = 'center'; bctx.textBaseline = 'bottom';
+          bctx.fillText('−' + P_SWAP, px2 + cell / 2, py2 + cell - cell * 0.06);
+        }
+      } else {
+        bctx.globalAlpha = 0.45;
+        bctx.strokeStyle = '#ff7b6b'; bctx.lineWidth = 2.5;
+        roundRect(bctx, px2 + 3, py2 + 3, cell - 6, cell - 6, cell * 0.14);
+        bctx.stroke();
+      }
+      bctx.restore();
+    }
+
+    if (G.deny) {
+      var age = (performance.now() - G.deny.t) / 450;
+      if (age >= 1) G.deny = null;
+      else {
+        bctx.save(); bctx.globalAlpha = (1 - age) * 0.9;
+        bctx.strokeStyle = '#ff7b6b'; bctx.lineWidth = 5;
+        roundRect(bctx, G.deny.x * cell + 3, G.deny.y * cell + 3, cell - 6, cell - 6, cell * 0.14);
+        bctx.stroke(); bctx.restore();
+      }
+    }
+    if (G.phase === 'build' || G.phase === 'ready') {
+      var sx = G.st.start[0] * cell, sy = G.st.start[1] * cell;
+      var a = 0.35 + 0.35 * Math.sin(G.spark * 4);
+      bctx.save(); bctx.globalAlpha = a;
+      bctx.strokeStyle = '#7ee3ff'; bctx.lineWidth = 4;
+      roundRect(bctx, sx + 3, sy + 3, cell - 6, cell - 6, cell * 0.14);
+      bctx.stroke(); bctx.restore();
+    }
+
+    // HUD
+    var left = Math.max(0, goalLeft());
+    $('dist').className = 'hudcell' + (left === 0 ? ' ok' : '');
+    $('dist').querySelector('b').textContent = left === 0 ? 'OK!' : left;
+    $('score').querySelector('b').textContent = fmt(G.score);
+    if (G.phase === 'flow' || G.phase === 'done') {
+      $('timerbar').style.width = Math.min(100, (G.count / G.st.dist) * 100) + '%';
+    } else {
+      var ratio = G.phase === 'build' ? (G.time / G.maxTime) : 1;
+      $('timerbar').style.width = (ratio * 100) + '%';
+      $('timerbar').className = ratio < 0.3 ? 'hot' : '';
+    }
+    if (G.fixedTotal) {
+      $('fixedbox').style.display = '';
+      $('fixed').textContent = G.fixedGot + '/' + G.fixedTotal;
+      $('fixedbox').className = 'chip' + (fixedDone() ? ' done' : '');
+    } else { $('fixedbox').style.display = 'none'; }
+    $('swaps').textContent = G.swaps ? G.swaps + 'かい −' + fmt(G.swaps * P_SWAP) : '0';
+    drawSlots();
+  }
+
+  function drawSlots() {
+    slots.forEach(function (cv, i) {
+      var ctx = cv.getContext('2d');
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      var css = i === 0 ? 62 : 44;
+      if (cv.width !== css * dpr) {
+        cv.width = css * dpr; cv.height = css * dpr;
+        cv.style.width = css + 'px'; cv.style.height = css + 'px';
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, css, css);
+      ctx.fillStyle = '#0d1424'; ctx.fillRect(0, 0, css, css);
+      var t = G.queue[i];
+      if (!t) return;
+      var pad = css * 0.1, sz = css - pad * 2;
+      strokeTube(ctx, pad, pad, sz, t, null, '#51648f', 0.40);
+      strokeTube(ctx, pad, pad, sz, t, null, '#0b1220', 0.26);
+      if (isTank(t)) drawTankBulb(ctx, pad, pad, sz, false);
+    });
+  }
+
+  /* ===== にゅうりょく ===== */
+  function cellAt(e) {
+    var r = board.getBoundingClientRect();
+    return [Math.floor((e.clientX - r.left) / cell), Math.floor((e.clientY - r.top) / cell)];
+  }
+  board.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    var c = cellAt(e);
+    place(c[0], c[1]);
+  });
+  board.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch') { if (G) G.hover = null; return; }
+    if (!G) return;
+    var c = cellAt(e);
+    G.hover = (c[0] >= 0 && c[1] >= 0 && c[0] < COLS && c[1] < ROWS) ? { x: c[0], y: c[1] } : null;
+  });
+  board.addEventListener('pointerleave', function () { if (G) G.hover = null; });
+  $('backBtn').onclick = function () { cancelAnimationFrame(raf); G = null; closeOverlay(); buildStageGrid(); show('title'); };
+  $('retryBtn').onclick = function () { if (G) startStage(G.idx); };
+  $('modeEasy').onclick = function () { easy = true; $('modeEasy').classList.add('on'); $('modeNormal').classList.remove('on'); };
+  $('modeNormal').onclick = function () { easy = false; $('modeNormal').classList.add('on'); $('modeEasy').classList.remove('on'); };
+  $('soundBtn').onclick = function () {
+    soundOn = !soundOn;
+    $('soundBtn').textContent = soundOn ? 'おと ON' : 'おと OFF';
+    $('soundBtn').classList.toggle('on', soundOn);
+  };
+  var refitting = false;
+  function refit() {
+    if (refitting || !G) return;
+    refitting = true;
+    requestAnimationFrame(function () { resize(); drawAll(); refitting = false; });
+  }
+  addEventListener('resize', refit);
+  addEventListener('orientationchange', refit);
+  if (window.ResizeObserver) new ResizeObserver(refit).observe($('boardwrap'));
+
+  window.__UP = {
+    get G() { return G; }, place: place, start: startStage,
+    stageDef: stageDef, setEasy: function (v) { easy = v; }, STAGE_N: STAGE_N
+  };
+
+  buildStageGrid();
+})();
+</script>
+</body>
+</html>

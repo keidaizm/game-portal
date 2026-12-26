@@ -48,6 +48,7 @@ footer{text-align:center;font-size:11px;opacity:.55;margin-top:22px}
 <script>
 'use strict';
 const GAMES=[
+ {id:'pipe',t:'うちゅうパイプ',d:'パイプをつないで ロケットへ！',i:'⛽',c:['#2fd0c8','#13607a'],tag:'パズル',n:1},
  {id:'tetris',t:'ブロックパズル',d:'テトリス風 / 4列でテトリス！',i:'🧱',c:['#3a8dff','#5b4bd6'],tag:'パズル'},
  {id:'suika',t:'フルーツ合体',d:'同じフルーツをくっつけてスイカに',i:'🍉',c:['#ff7a7a','#e0405a'],tag:'パズル'},
  {id:'pinball',t:'えんにち ピンボール',d:'バーを引いて玉をはじこう',i:'🏮',c:['#ff9a3d','#d9382c'],tag:'アクション'},
@@ -67,7 +68,7 @@ const GAMES=[
 const $=id=>document.getElementById(id);
 const grid=$('grid');
 GAMES.forEach(g=>{const b=document.createElement('button');b.className='card';b.style.background='linear-gradient(160deg,'+g.c[0]+','+g.c[1]+')';
- b.innerHTML='<span class="tag">'+g.tag+'</span><div class="ic">'+g.i+'</div><div class="tx"><b>'+g.t+'</b><span>'+g.d+'</span></div>';
+ b.innerHTML='<span class="tag">'+g.tag+'</span>'+(g.n?'<span class="new">NEW</span>':'')+'<div class="ic">'+g.i+'</div><div class="tx"><b>'+g.t+'</b><span>'+g.d+'</span></div>';
  b.onclick=()=>openGame(g);grid.appendChild(b);});
 let cur=null;
 function openGame(g){
